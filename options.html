@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Auto Refresh Master - Opções</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo"></div>
+        <div>
+          <h1>Auto Refresh Master</h1>
+          <p>Gerencie abas com auto-refresh</p>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="refresh" class="btn">Atualizar lista</button>
+        <button id="clearAll" class="btn btnDanger">Limpar tudo</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <section class="card">
+        <div class="cardHeader">
+          <h2>Abas configuradas</h2>
+          <span id="count" class="muted">0</span>
+        </div>
+
+        <div id="empty" class="empty">Nenhuma aba configurada ainda.</div>
+
+        <div class="table" id="table" hidden>
+          <div class="row header">
+            <div>Aba</div>
+            <div>Intervalo</div>
+            <div>Status</div>
+            <div>Próxima</div>
+            <div>Ações</div>
+          </div>
+          <div id="rows"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Como funciona</h2>
+        <p class="muted">A configuração é por aba. Se você fechar a aba, a regra dela é removida automaticamente.</p>
+      </section>
+    </main>
+
+    <script src="options.js"></script>
+  </body>
+</html>

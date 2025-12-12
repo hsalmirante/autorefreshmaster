@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Auto Refresh Master</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <h1 class="title">Auto Refresh Master</h1>
+        <p class="subtitle" id="tabTitle">Carregando aba…</p>
+      </header>
+
+      <section class="section">
+        <label class="label" for="intervalSec">Intervalo (segundos)</label>
+        <div class="row">
+          <input id="intervalSec" class="input" type="number" min="1" step="1" value="30" />
+          <button id="apply" class="button buttonPrimary" type="button">Aplicar</button>
+        </div>
+        <p class="hint">Dica: use 30–300s para a maioria dos sites.</p>
+      </section>
+
+      <section class="section">
+        <div class="row">
+          <button id="toggle" class="button" type="button">Iniciar</button>
+          <button id="refreshNow" class="button" type="button">Atualizar agora</button>
+        </div>
+        <div class="status" id="status">Status: —</div>
+      </section>
+
+      <footer class="footer">
+        <span class="small" id="nextRun">Próxima atualização: —</span>
+      </footer>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

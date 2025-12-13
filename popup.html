@@ -7,32 +7,55 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <main class="container">
+    <main class="page">
       <header class="header">
-        <h1 class="title">Auto Refresh Master</h1>
-        <p class="subtitle" id="tabTitle">Carregando aba…</p>
+        <div class="titleRow">
+          <div class="mark" aria-hidden="true"></div>
+          <div class="titleBlock">
+            <h1 class="title">Auto Refresh Master</h1>
+            <div class="statusLine">
+              <span class="statusDot" id="statusDot" aria-hidden="true"></span>
+              <span class="statusText" id="statusText">Carregando…</span>
+              <span class="statusText" id="extVersion" style="margin-left: auto;">v—</span>
+            </div>
+          </div>
+        </div>
+        <div class="tabLine" id="tabTitle">Carregando aba…</div>
       </header>
 
-      <section class="section">
-        <label class="label" for="intervalSec">Intervalo (segundos)</label>
-        <div class="row">
-          <input id="intervalSec" class="input" type="number" min="1" step="1" value="30" />
-          <button id="apply" class="button buttonPrimary" type="button">Aplicar</button>
-        </div>
-        <p class="hint">Dica: use 30–300s para a maioria dos sites.</p>
-      </section>
+      <section class="card">
+        <div class="intervalRow">
+          <div class="intervalBox">
+            <input id="intervalSec" class="intervalInput" type="number" min="1" step="1" value="30" aria-label="Intervalo" />
+            <span class="intervalUnit">seg</span>
+          </div>
 
-      <section class="section">
-        <div class="row">
-          <button id="toggle" class="button" type="button">Iniciar</button>
-          <button id="refreshNow" class="button" type="button">Atualizar agora</button>
+          <button id="toggle" class="playBtn" type="button" aria-label="Iniciar/Parar">
+            <span class="playIcon" id="playIcon" aria-hidden="true"></span>
+          </button>
         </div>
-        <div class="status" id="status">Status: —</div>
-      </section>
 
-      <footer class="footer">
-        <span class="small" id="nextRun">Próxima atualização: —</span>
-      </footer>
+        <div class="presets" role="group" aria-label="Presets">
+          <button class="chip" data-sec="30" type="button">30 seg</button>
+          <button class="chip" data-sec="60" type="button">1 min</button>
+          <button class="chip" data-sec="120" type="button">2 min</button>
+          <button class="chip" data-sec="300" type="button">5 min</button>
+          <button class="chip" data-sec="600" type="button">10 min</button>
+          <button class="chip" data-sec="1200" type="button">20 min</button>
+          <button class="chip" data-sec="1800" type="button">30 min</button>
+          <button class="chip" data-sec="3600" type="button">60 min</button>
+        </div>
+
+        <label class="toggleRow">
+          <input id="popupSoftReload" type="checkbox" />
+          <span>Manter sessão (sem recarregar)</span>
+        </label>
+
+        <div class="metaRow">
+          <div class="meta" id="nextRun">Próxima atualização: —</div>
+          <button id="refreshNow" class="linkBtn" type="button">Atualizar agora</button>
+        </div>
+      </section>
     </main>
 
     <script src="popup.js"></script>

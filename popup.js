@@ -18,58 +18,118 @@ async function send(type, payload) {
   return await chrome.runtime.sendMessage({ type, ...payload });
 }
 
-function setStatusText(state) {
-  const statusEl = document.getElementById("status");
+async function loadGlobalOptions() {
+  const res = await send("GET_GLOBAL_OPTIONS", {});
+  return res?.options ?? {};
+}
+
+async function saveGlobalOptions(next) {
+  await send("SET_GLOBAL_OPTIONS", { options: next });
+}
+
+function setActiveChip(sec) {
+  const chips = document.querySelectorAll(".chip");
+  for (const chip of chips) {
+    const v = Number(chip.getAttribute("data-sec"));
+    if (v === sec) chip.classList.add("active");
+    else chip.classList.remove("active");
+  }
+}
+
+function setStatusUI(state) {
+  const statusDot = document.getElementById("statusDot");
+  const statusText = document.getElementById("statusText");
   const nextRunEl = document.getElementById("nextRun");
-  const toggleEl = document.getElementById("toggle");
+  const playIcon = document.getElementById("playIcon");
   const intervalEl = document.getElementById("intervalSec");
 
-  intervalEl.value = String(state.intervalSec ?? 30);
+  if (document.activeElement !== intervalEl) {
+    intervalEl.value = String(state.intervalSec ?? 30);
+  }
 
   if (state.enabled) {
-    statusEl.textContent = `Status: Ativo (${state.intervalSec}s)`;
-    toggleEl.textContent = "Parar";
+    statusDot.classList.add("on");
+    statusText.textContent = "Ativo";
+    playIcon.classList.add("pause");
   } else {
-    statusEl.textContent = "Status: Desativado";
-    toggleEl.textContent = "Iniciar";
+    statusDot.classList.remove("on");
+    statusText.textContent = "Parado";
+    playIcon.classList.remove("pause");
   }
 
   nextRunEl.textContent = `Próxima atualização: ${fmtTime(state.nextRunAt)}`;
+  setActiveChip(Number(state.intervalSec));
 }
 
 async function init() {
   const tabTitleEl = document.getElementById("tabTitle");
   const intervalEl = document.getElementById("intervalSec");
-  const applyEl = document.getElementById("apply");
   const toggleEl = document.getElementById("toggle");
   const refreshNowEl = document.getElementById("refreshNow");
+  const extVersionEl = document.getElementById("extVersion");
+  const softReloadEl = document.getElementById("popupSoftReload");
+
+  try {
+    const v = chrome.runtime.getManifest().version;
+    extVersionEl.textContent = `v${v}`;
+  } catch {
+    extVersionEl.textContent = "v—";
+  }
 
   const tab = await getActiveTab();
   if (!tab || !tab.id) {
     tabTitleEl.textContent = "Nenhuma aba ativa";
-    setStatusText({ enabled: false, intervalSec: 30, nextRunAt: null });
+    setStatusUI({ enabled: false, intervalSec: 30, nextRunAt: null });
     return;
   }
 
   tabTitleEl.textContent = tab.title || tab.url || `Tab ${tab.id}`;
 
   const state = await send("GET_STATE", { tabId: tab.id });
-  setStatusText(state);
+  setStatusUI(state);
 
-  applyEl.addEventListener("click", async () => {
+  try {
+    const opt = await loadGlobalOptions();
+    if (softReloadEl) softReloadEl.checked = Boolean(opt.softReload);
+  } catch {
+    // ignore
+  }
+
+  if (softReloadEl) {
+    softReloadEl.addEventListener("change", async () => {
+      try {
+        const current = await loadGlobalOptions();
+        const next = { ...current, softReload: Boolean(softReloadEl.checked) };
+        await saveGlobalOptions(next);
+      } catch {
+        // ignore
+      }
+    });
+  }
+
+  intervalEl.addEventListener("change", async () => {
     const intervalSec = clampIntervalSec(Number(intervalEl.value));
     const next = await send("SET_INTERVAL", { tabId: tab.id, intervalSec });
-    setStatusText(next);
+    setStatusUI(next);
+  });
+
+  document.querySelectorAll(".chip").forEach((chip) => {
+    chip.addEventListener("click", async () => {
+      const intervalSec = clampIntervalSec(Number(chip.getAttribute("data-sec")));
+      intervalEl.value = String(intervalSec);
+      const next = await send("SET_INTERVAL", { tabId: tab.id, intervalSec });
+      setStatusUI(next);
+    });
   });
 
   toggleEl.addEventListener("click", async () => {
     const next = await send("TOGGLE", { tabId: tab.id });
-    setStatusText(next);
+    setStatusUI(next);
   });
 
   refreshNowEl.addEventListener("click", async () => {
     const next = await send("REFRESH_NOW", { tabId: tab.id });
-    setStatusText(next);
+    setStatusUI(next);
   });
 }
 

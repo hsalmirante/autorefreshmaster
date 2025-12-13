@@ -4,119 +4,170 @@ function fmtTime(ts) {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
+function clampIntervalSec(v) {
+  if (!Number.isFinite(v)) return 5;
+  return Math.min(86400, Math.max(1, Math.floor(v)));
+}
+
 async function send(type, payload) {
   return await chrome.runtime.sendMessage({ type, ...payload });
 }
 
-function createRow(item) {
-  const row = document.createElement("div");
-  row.className = "row";
-
-  const titleCell = document.createElement("div");
-  titleCell.className = "cellTitle";
-
-  const primary = document.createElement("div");
-  primary.className = "primary";
-  primary.textContent = item.title || `Tab ${item.tabId}`;
-
-  const secondary = document.createElement("div");
-  secondary.className = "secondary";
-  secondary.textContent = item.url || "—";
-
-  titleCell.appendChild(primary);
-  titleCell.appendChild(secondary);
-
-  const intervalCell = document.createElement("div");
-  intervalCell.textContent = `${item.intervalSec}s`;
-
-  const statusCell = document.createElement("div");
-  const pill = document.createElement("span");
-  pill.className = "pill";
-  const dot = document.createElement("span");
-  dot.className = `dot ${item.enabled ? "on" : "off"}`;
-  const label = document.createElement("span");
-  label.textContent = item.enabled ? "Ativo" : "Desativado";
-  pill.appendChild(dot);
-  pill.appendChild(label);
-  statusCell.appendChild(pill);
-
-  const nextCell = document.createElement("div");
-  nextCell.textContent = fmtTime(item.nextRunAt);
-
-  const actionsCell = document.createElement("div");
-  actionsCell.className = "rowActions";
-
-  const stopBtn = document.createElement("button");
-  stopBtn.className = "smallBtn";
-  stopBtn.type = "button";
-  stopBtn.textContent = "Parar";
-  stopBtn.disabled = !item.enabled;
-  stopBtn.addEventListener("click", async () => {
-    stopBtn.disabled = true;
-    await send("DISABLE_TAB", { tabId: item.tabId });
-    await refresh();
-  });
-
-  const removeBtn = document.createElement("button");
-  removeBtn.className = "smallBtn smallBtnDanger";
-  removeBtn.type = "button";
-  removeBtn.textContent = "Remover";
-  removeBtn.addEventListener("click", async () => {
-    removeBtn.disabled = true;
-    await send("REMOVE_TAB", { tabId: item.tabId });
-    await refresh();
-  });
-
-  actionsCell.appendChild(stopBtn);
-  actionsCell.appendChild(removeBtn);
-
-  row.appendChild(titleCell);
-  row.appendChild(intervalCell);
-  row.appendChild(statusCell);
-  row.appendChild(nextCell);
-  row.appendChild(actionsCell);
-
-  return row;
+async function getActiveTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab;
 }
 
-async function refresh() {
-  const rowsEl = document.getElementById("rows");
-  const tableEl = document.getElementById("table");
-  const emptyEl = document.getElementById("empty");
-  const countEl = document.getElementById("count");
+function setStatusUI({ enabled, intervalSec, nextRunAt }) {
+  const statusDot = document.getElementById("statusDot");
+  const statusText = document.getElementById("statusText");
+  const nextRun = document.getElementById("nextRun");
+  const playIcon = document.getElementById("playIcon");
 
-  rowsEl.textContent = "";
-
-  const res = await send("LIST_CONFIGS", {});
-  const items = (res && res.items) ? res.items : [];
-
-  countEl.textContent = String(items.length);
-
-  if (items.length === 0) {
-    tableEl.hidden = true;
-    emptyEl.hidden = false;
-    return;
+  if (enabled) {
+    statusDot.classList.add("on");
+    statusText.textContent = "Ativo";
+    playIcon.classList.add("pause");
+  } else {
+    statusDot.classList.remove("on");
+    statusText.textContent = "Parado";
+    playIcon.classList.remove("pause");
   }
 
-  tableEl.hidden = false;
-  emptyEl.hidden = true;
+  nextRun.textContent = `Próxima atualização: ${fmtTime(nextRunAt)}`;
 
-  for (const item of items) {
-    rowsEl.appendChild(createRow(item));
+  const intervalEl = document.getElementById("intervalValue");
+  if (document.activeElement !== intervalEl) {
+    intervalEl.value = String(intervalSec ?? 5);
   }
+}
+
+function setActiveChip(sec) {
+  const chips = document.querySelectorAll(".chip");
+  for (const chip of chips) {
+    const v = Number(chip.getAttribute("data-sec"));
+    if (v === sec) chip.classList.add("active");
+    else chip.classList.remove("active");
+  }
+}
+
+async function loadGlobalOptions() {
+  const res = await send("GET_GLOBAL_OPTIONS", {});
+  return res?.options ?? {};
+}
+
+async function saveGlobalOptions(next) {
+  await send("SET_GLOBAL_OPTIONS", { options: next });
+}
+
+function readToggleState() {
+  return {
+    softReload: Boolean(document.getElementById("optSoftReload").checked),
+    allPages: Boolean(document.getElementById("optAllPages").checked),
+    randomInterval: Boolean(document.getElementById("optRandom").checked),
+    clearCache: Boolean(document.getElementById("optClearCache").checked),
+    longCounter: Boolean(document.getElementById("optLongCounter").checked),
+    notify: Boolean(document.getElementById("optNotify").checked),
+    notifyAny: Boolean(document.getElementById("optNotifyAny").checked),
+    reloadAllTabs: Boolean(document.getElementById("optReloadAllTabs").checked),
+  };
+}
+
+function writeToggleState(opt) {
+  document.getElementById("optSoftReload").checked = Boolean(opt.softReload);
+  document.getElementById("optAllPages").checked = Boolean(opt.allPages);
+  document.getElementById("optRandom").checked = Boolean(opt.randomInterval);
+  document.getElementById("optClearCache").checked = Boolean(opt.clearCache);
+  document.getElementById("optLongCounter").checked = Boolean(opt.longCounter);
+  document.getElementById("optNotify").checked = Boolean(opt.notify);
+  document.getElementById("optNotifyAny").checked = Boolean(opt.notifyAny);
+  document.getElementById("optReloadAllTabs").checked = Boolean(opt.reloadAllTabs);
 }
 
 async function init() {
-  document.getElementById("refresh").addEventListener("click", refresh);
+  const tabLine = document.getElementById("tabLine");
+  const intervalEl = document.getElementById("intervalValue");
+  const toggleBtn = document.getElementById("toggle");
+  const refreshNowBtn = document.getElementById("refreshNow");
+  const clearAllBtn = document.getElementById("clearAll");
 
-  document.getElementById("clearAll").addEventListener("click", async () => {
+  const advancedToggle = document.getElementById("advancedToggle");
+  const advancedBody = document.getElementById("advancedBody");
+
+  let activeTab = await getActiveTab();
+  if (!activeTab || !activeTab.id) {
+    tabLine.textContent = "Aba: nenhuma aba ativa";
+    setStatusUI({ enabled: false, intervalSec: 5, nextRunAt: null });
+    return;
+  }
+
+  tabLine.textContent = `Aba: ${activeTab.title || activeTab.url || `Tab ${activeTab.id}`}`;
+
+  const globalOpt = await loadGlobalOptions();
+  writeToggleState(globalOpt);
+
+  const state = await send("GET_STATE", { tabId: activeTab.id });
+  setStatusUI(state);
+  setActiveChip(Number(state.intervalSec));
+
+  intervalEl.addEventListener("change", async () => {
+    const intervalSec = clampIntervalSec(Number(intervalEl.value));
+    const next = await send("SET_INTERVAL", { tabId: activeTab.id, intervalSec });
+    setStatusUI(next);
+    setActiveChip(intervalSec);
+  });
+
+  document.querySelectorAll(".chip").forEach((chip) => {
+    chip.addEventListener("click", async () => {
+      const intervalSec = clampIntervalSec(Number(chip.getAttribute("data-sec")));
+      intervalEl.value = String(intervalSec);
+      const next = await send("SET_INTERVAL", { tabId: activeTab.id, intervalSec });
+      setStatusUI(next);
+      setActiveChip(intervalSec);
+    });
+  });
+
+  toggleBtn.addEventListener("click", async () => {
+    const next = await send("TOGGLE", { tabId: activeTab.id });
+    setStatusUI(next);
+  });
+
+  refreshNowBtn.addEventListener("click", async () => {
+    const next = await send("REFRESH_NOW", { tabId: activeTab.id });
+    setStatusUI(next);
+  });
+
+  clearAllBtn.addEventListener("click", async () => {
     const ok = confirm("Remover todas as configurações de auto-refresh?");
     if (!ok) return;
     await send("CLEAR_ALL", {});
-    await refresh();
+    const after = await send("GET_STATE", { tabId: activeTab.id });
+    setStatusUI(after);
   });
 
-  await refresh();
+  advancedToggle.addEventListener("click", () => {
+    const expanded = advancedToggle.getAttribute("aria-expanded") === "true";
+    advancedToggle.setAttribute("aria-expanded", expanded ? "false" : "true");
+    advancedBody.hidden = expanded;
+  });
+
+  const toggles = [
+    "optSoftReload",
+    "optAllPages",
+    "optRandom",
+    "optClearCache",
+    "optLongCounter",
+    "optNotify",
+    "optNotifyAny",
+    "optReloadAllTabs",
+  ];
+
+  for (const id of toggles) {
+    document.getElementById(id).addEventListener("change", async () => {
+      const next = readToggleState();
+      await saveGlobalOptions(next);
+    });
+  }
 }
 
 init().catch(() => {});

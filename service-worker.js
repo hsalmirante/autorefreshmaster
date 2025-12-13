@@ -1,4 +1,5 @@
 const KEY_PREFIX = "autoRefresh:";
+const GLOBAL_KEY = "autoRefresh:globalOptions";
 
 function keyFor(tabId) {
   return `${KEY_PREFIX}${tabId}`;
@@ -33,6 +34,87 @@ async function schedule(tabId, intervalSec) {
 
 async function cancel(tabId) {
   await chrome.alarms.clear(alarmName(tabId));
+}
+
+async function getGlobalOptions() {
+  const obj = await chrome.storage.local.get([GLOBAL_KEY]);
+  return obj[GLOBAL_KEY] ?? {
+    softReload: true,
+    allPages: false,
+    randomInterval: false,
+    clearCache: false,
+    longCounter: false,
+    notify: false,
+    notifyAny: false,
+    reloadAllTabs: false,
+  };
+}
+
+async function setGlobalOptions(options) {
+  await chrome.storage.local.set({ [GLOBAL_KEY]: options });
+  return options;
+}
+
+function computeNextIntervalSec(baseIntervalSec, options) {
+  const base = Math.min(86400, Math.max(1, Math.floor(Number(baseIntervalSec) || 30)));
+  if (!options?.randomInterval) return base;
+  const min = Math.max(1, Math.floor(base * 0.7));
+  const max = Math.max(min, Math.floor(base * 1.3));
+  return Math.floor(min + Math.random() * (max - min + 1));
+}
+
+async function scheduleWithOptions(tabId, intervalSec) {
+  const opt = await getGlobalOptions();
+  const nextInterval = computeNextIntervalSec(intervalSec, opt);
+  return await schedule(tabId, nextInterval);
+}
+
+async function notifyReload(tabId, title, message) {
+  try {
+    await chrome.notifications.create(`autoRefresh:${tabId}:${Date.now()}`, {
+      type: "basic",
+      iconUrl: "assets/icons/icon128.svg",
+      title: title || "Auto Refresh Master",
+      message: message || "Página atualizada.",
+    });
+  } catch {
+    // ignore
+  }
+}
+
+async function reloadTabSafe(tabId, bypassCache) {
+  try {
+    await chrome.tabs.reload(tabId, { bypassCache: Boolean(bypassCache) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function clearCacheIfEnabled(options) {
+  if (!options?.clearCache) return;
+  try {
+    await chrome.browsingData.removeCache({ since: 0 });
+  } catch {
+    // ignore
+  }
+}
+
+async function reloadAllTabsInWindow(tabId, bypassCache) {
+  let tab;
+  try {
+    tab = await chrome.tabs.get(tabId);
+  } catch {
+    return;
+  }
+
+  if (!tab?.windowId) return;
+  const tabs = await chrome.tabs.query({ windowId: tab.windowId });
+
+  for (const t of tabs) {
+    if (!t?.id) continue;
+    await reloadTabSafe(t.id, bypassCache);
+  }
 }
 
 async function listAllConfigs() {
@@ -92,15 +174,47 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   const cfg = await getConfig(tabId);
   if (!cfg.enabled) return;
 
-  try {
-    await chrome.tabs.reload(tabId);
-  } catch {
-    await setConfig(tabId, { ...cfg, enabled: false, nextRunAt: null });
-    await cancel(tabId);
-    return;
+  const opt = await getGlobalOptions();
+
+  await clearCacheIfEnabled(opt);
+
+  const bypassCache = Boolean(opt.clearCache);
+
+  if (opt.reloadAllTabs) {
+    await reloadAllTabsInWindow(tabId, bypassCache);
+  } else {
+    let ok = false;
+    if (opt.softReload) {
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId },
+          func: () => {
+            try {
+              fetch(window.location.href);
+            } catch {
+              // ignore
+            }
+          },
+        });
+        ok = true;
+      } catch {
+        ok = await reloadTabSafe(tabId, bypassCache);
+      }
+    } else {
+      ok = await reloadTabSafe(tabId, bypassCache);
+    }
+    if (!ok) {
+      await setConfig(tabId, { ...cfg, enabled: false, nextRunAt: null });
+      await cancel(tabId);
+      return;
+    }
   }
 
-  const nextRunAt = await schedule(tabId, cfg.intervalSec);
+  if (opt.notify) {
+    await notifyReload(tabId, "Auto Refresh Master", "Página atualizada.");
+  }
+
+  const nextRunAt = await scheduleWithOptions(tabId, cfg.intervalSec);
   await setConfig(tabId, { ...cfg, nextRunAt });
 });
 
@@ -112,6 +226,17 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   (async () => {
     const { type } = msg || {};
+
+    if (type === "GET_GLOBAL_OPTIONS") {
+      const options = await getGlobalOptions();
+      return { options };
+    }
+
+    if (type === "SET_GLOBAL_OPTIONS") {
+      const next = msg?.options ?? {};
+      const options = await setGlobalOptions(next);
+      return { options };
+    }
 
     if (type === "LIST_CONFIGS") {
       const items = await listAllConfigs();
@@ -129,9 +254,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     }
 
     if (type === "DISABLE_TAB") {
-      const cfg = await getConfig(tabId);
+      const cfg2 = await getConfig(tabId);
       await cancel(tabId);
-      return await setConfig(tabId, { ...cfg, enabled: false, nextRunAt: null });
+      return await setConfig(tabId, { ...cfg2, enabled: false, nextRunAt: null });
     }
 
     if (type === "REMOVE_TAB") {
@@ -147,41 +272,52 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (type === "SET_INTERVAL") {
       const intervalSecRaw = Number(msg.intervalSec);
       const intervalSec = Math.min(86400, Math.max(1, Math.floor(intervalSecRaw || 30)));
-      const cfg = await getConfig(tabId);
+      const cfg2 = await getConfig(tabId);
 
-      if (!cfg.enabled) {
-        return await setConfig(tabId, { ...cfg, intervalSec });
+      if (!cfg2.enabled) {
+        return await setConfig(tabId, { ...cfg2, intervalSec });
       }
 
       await cancel(tabId);
-      const nextRunAt = await schedule(tabId, intervalSec);
-      return await setConfig(tabId, { ...cfg, intervalSec, nextRunAt });
+      const nextRunAt = await scheduleWithOptions(tabId, intervalSec);
+      return await setConfig(tabId, { ...cfg2, intervalSec, nextRunAt });
     }
 
     if (type === "TOGGLE") {
-      const cfg = await getConfig(tabId);
-      if (cfg.enabled) {
+      const cfg2 = await getConfig(tabId);
+      if (cfg2.enabled) {
         await cancel(tabId);
-        return await setConfig(tabId, { ...cfg, enabled: false, nextRunAt: null });
+        return await setConfig(tabId, { ...cfg2, enabled: false, nextRunAt: null });
       }
 
-      const nextRunAt = await schedule(tabId, cfg.intervalSec ?? 30);
-      return await setConfig(tabId, { ...cfg, enabled: true, nextRunAt });
+      const nextRunAt = await scheduleWithOptions(tabId, cfg2.intervalSec ?? 30);
+      return await setConfig(tabId, { ...cfg2, enabled: true, nextRunAt });
     }
 
     if (type === "REFRESH_NOW") {
-      const cfg = await getConfig(tabId);
-      try {
-        await chrome.tabs.reload(tabId);
-      } catch {
-        await cancel(tabId);
-        return await setConfig(tabId, { ...cfg, enabled: false, nextRunAt: null });
+      const cfg2 = await getConfig(tabId);
+      const opt = await getGlobalOptions();
+      await clearCacheIfEnabled(opt);
+      const bypassCache = Boolean(opt.clearCache);
+
+      if (opt.reloadAllTabs) {
+        await reloadAllTabsInWindow(tabId, bypassCache);
+      } else {
+        const ok = await reloadTabSafe(tabId, bypassCache);
+        if (!ok) {
+          await cancel(tabId);
+          return await setConfig(tabId, { ...cfg2, enabled: false, nextRunAt: null });
+        }
       }
 
-      if (!cfg.enabled) return cfg;
+      if (opt.notify) {
+        await notifyReload(tabId, "Auto Refresh Master", "Página atualizada.");
+      }
+
+      if (!cfg2.enabled) return cfg2;
       await cancel(tabId);
-      const nextRunAt = await schedule(tabId, cfg.intervalSec);
-      return await setConfig(tabId, { ...cfg, nextRunAt });
+      const nextRunAt = await scheduleWithOptions(tabId, cfg2.intervalSec);
+      return await setConfig(tabId, { ...cfg2, nextRunAt });
     }
 
     return await getConfig(tabId);

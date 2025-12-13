@@ -7,44 +7,101 @@
     <link rel="stylesheet" href="options.css" />
   </head>
   <body>
-    <header class="topbar">
-      <div class="brand">
-        <div class="logo"></div>
-        <div>
-          <h1>Auto Refresh Master</h1>
-          <p>Gerencie abas com auto-refresh</p>
-        </div>
-      </div>
-      <div class="actions">
-        <button id="refresh" class="btn">Atualizar lista</button>
-        <button id="clearAll" class="btn btnDanger">Limpar tudo</button>
-      </div>
-    </header>
-
-    <main class="content">
-      <section class="card">
-        <div class="cardHeader">
-          <h2>Abas configuradas</h2>
-          <span id="count" class="muted">0</span>
-        </div>
-
-        <div id="empty" class="empty">Nenhuma aba configurada ainda.</div>
-
-        <div class="table" id="table" hidden>
-          <div class="row header">
-            <div>Aba</div>
-            <div>Intervalo</div>
-            <div>Status</div>
-            <div>Próxima</div>
-            <div>Ações</div>
+    <main class="page">
+      <header class="header">
+        <div class="titleRow">
+          <div class="mark" aria-hidden="true"></div>
+          <div class="titleBlock">
+            <h1 class="title">Auto Refresh Master</h1>
+            <div class="statusLine">
+              <span class="statusDot" id="statusDot" aria-hidden="true"></span>
+              <span class="statusText" id="statusText">Carregando…</span>
+            </div>
           </div>
-          <div id="rows"></div>
+        </div>
+        <div class="tabLine" id="tabLine">Aba: —</div>
+      </header>
+
+      <section class="card">
+        <div class="intervalRow">
+          <div class="intervalBox">
+            <input id="intervalValue" class="intervalInput" type="number" min="1" step="1" value="5" aria-label="Intervalo" />
+            <span class="intervalUnit">seg</span>
+          </div>
+
+          <button id="toggle" class="playBtn" type="button" aria-label="Iniciar/Parar">
+            <span class="playIcon" id="playIcon" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="presets" role="group" aria-label="Presets">
+          <button class="chip" data-sec="30" type="button">30 seg</button>
+          <button class="chip" data-sec="60" type="button">1 min</button>
+          <button class="chip" data-sec="120" type="button">2 min</button>
+          <button class="chip" data-sec="300" type="button">5 min</button>
+          <button class="chip" data-sec="600" type="button">10 min</button>
+          <button class="chip" data-sec="1200" type="button">20 min</button>
+          <button class="chip" data-sec="1800" type="button">30 min</button>
+          <button class="chip" data-sec="3600" type="button">60 min</button>
+        </div>
+
+        <div class="metaRow">
+          <div class="meta" id="nextRun">Próxima atualização: —</div>
+          <button id="refreshNow" class="linkBtn" type="button">Atualizar agora</button>
         </div>
       </section>
 
-      <section class="card">
-        <h2>Como funciona</h2>
-        <p class="muted">A configuração é por aba. Se você fechar a aba, a regra dela é removida automaticamente.</p>
+      <section class="card" id="advancedCard">
+        <button id="advancedToggle" class="advancedHeader" type="button" aria-expanded="false">
+          <span>Configurações avançadas</span>
+          <span class="chev" aria-hidden="true"></span>
+        </button>
+
+        <div id="advancedBody" class="advancedBody" hidden>
+          <label class="toggleRow">
+            <input id="optSoftReload" type="checkbox" checked />
+            <span>Manter sessão (sem recarregar a página)</span>
+          </label>
+
+          <label class="toggleRow">
+            <input id="optAllPages" type="checkbox" />
+            <span>Todas as páginas</span>
+          </label>
+
+          <label class="toggleRow">
+            <input id="optRandom" type="checkbox" />
+            <span>Intervalos de tempo aleatórios</span>
+          </label>
+
+          <label class="toggleRow">
+            <input id="optClearCache" type="checkbox" />
+            <span>Limpar cache</span>
+          </label>
+
+          <label class="toggleRow">
+            <input id="optLongCounter" type="checkbox" />
+            <span>Exibir contador longo</span>
+          </label>
+
+          <label class="toggleRow">
+            <input id="optNotify" type="checkbox" />
+            <span>Mostrar notificação</span>
+          </label>
+
+          <label class="toggleRow">
+            <input id="optNotifyAny" type="checkbox" />
+            <span>Mostrar notificação (qualquer alteração)</span>
+          </label>
+
+          <label class="toggleRow">
+            <input id="optReloadAllTabs" type="checkbox" />
+            <span>Atualizar todas as guias</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="footer">
+        <button id="clearAll" class="dangerBtn" type="button">Limpar tudo</button>
       </section>
     </main>
 

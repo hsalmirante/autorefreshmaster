@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guia de Uso - Auto Refresh Master</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --text: #e2e8f0;
+            --text-muted: #94a3b8;
+            --success: #22c55e;
+            --warning: #eab308;
+            --border: #334155;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1, h2, h3 {
+            color: #fff;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 40px;
+            font-size: 2.5rem;
+            border-bottom: 2px solid var(--primary);
+            padding-bottom: 20px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 1px solid var(--border);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .step-list {
+            counter-reset: step;
+            list-style: none;
+            padding: 0;
+        }
+
+        .step-list li {
+            position: relative;
+            padding-left: 50px;
+            margin-bottom: 20px;
+        }
+
+        .step-list li::before {
+            counter-increment: step;
+            content: counter(step);
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 35px;
+            height: 35px;
+            background-color: var(--primary);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+        }
+
+        code {
+            background-color: #000;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+            color: #4ade80;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        .badge-new { background-color: var(--warning); color: #000; }
+        .badge-core { background-color: var(--success); color: #000; }
+
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .feature-item {
+            background: rgba(0,0,0,0.2);
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .feature-item h3 { margin-top: 0; color: var(--primary); }
+
+        .note {
+            background-color: rgba(234, 179, 8, 0.1);
+            border-left: 4px solid var(--warning);
+            padding: 15px;
+            margin-top: 20px;
+            color: #fef08a;
+        }
+
+        a { color: var(--primary); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+
+        footer {
+            text-align: center;
+            margin-top: 50px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Auto Refresh Master</h1>
+
+        <section class="card">
+            <h2>📥 Como Instalar (Modo Desenvolvedor)</h2>
+            <p>Como esta extensão é carregada localmente, siga estes passos para ativá-la no seu navegador Google Chrome:</p>
+
+            <ol class="step-list">
+                <li>Baixe e descompacte a pasta da extensão em um local seguro (ex: <code>C:\Extensoes\AutoRefreshMaster</code>).</li>
+                <li>Abra o Chrome e digite na barra de endereços: <code>chrome://extensions</code>.</li>
+                <li>No canto superior direito, ative a chave <strong>"Developer mode" (Modo do desenvolvedor)</strong>.</li>
+                <li>Clique no botão <strong>"Load unpacked" (Carregar sem compactação)</strong> que apareceu no topo esquerdo.</li>
+                <li>Selecione a pasta onde você salvou os arquivos da extensão.</li>
+                <li>Pronto! O ícone deve aparecer na sua barra de ferramentas.</li>
+            </ol>
+
+            <div class="note">
+                <strong>Dica:</strong> Fixe a extensão na barra de ferramentas clicando no ícone de "quebra-cabeça" do Chrome e depois no "alfinete" ao lado do Auto Refresh Master.
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>⏱️ Uso Básico (Popup)</h2>
+            <p>Ao clicar no ícone da extensão, você verá o painel de controle rápido:</p>
+
+            <div class="feature-grid">
+                <div class="feature-item">
+                    <h3>Definir Tempo</h3>
+                    <p>Use os botões de atalho (Presets) que vão de <strong>30 seg</strong> até <strong>60 min</strong>. Ou digite um valor manual no campo de texto.</p>
+                </div>
+                <div class="feature-item">
+                    <h3>Play / Pause</h3>
+                    <p>O botão grande (Verde/Pause) inicia ou para a contagem. O status é mostrado no topo ("Ativo" ou "Parado").</p>
+                </div>
+                <div class="feature-item">
+                    <h3>Atualizar Agora</h3>
+                    <p>O botão "Atualizar agora" força um recarregamento imediato e reinicia a contagem do timer.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="card" style="border-color: var(--success);">
+            <h2>🚀 Funcionalidade Especial: Manter Sessão <span class="badge badge-new">Novo</span></h2>
+            <p>Esta é a função ideal para preencher formulários longos ou manter logins ativos sem perder seu trabalho.</p>
+
+            <h3>Como funciona?</h3>
+            <p>Quando a opção <strong>"Manter sessão (sem recarregar)"</strong> está ativada:</p>
+            <ul>
+                <li>A extensão <strong>NÃO</strong> recarrega a página visualmente.</li>
+                <li>Ela envia um sinal silencioso (ping) para o servidor a cada intervalo de tempo.</li>
+                <li><strong>Benefício:</strong> O servidor entende que você está online, mas o texto que você digitou e sua posição na tela permanecem intactos.</li>
+            </ul>
+
+            <p><em>Esta opção pode ser ativada tanto no Popup quanto na página de Opções completas.</em></p>
+        </section>
+
+        <section class="card">
+            <h2>⚙️ Opções Avançadas</h2>
+            <p>Clique com o botão direito no ícone da extensão e escolha <strong>Opções</strong> para ver configurações globais:</p>
+
+            <ul style="list-style-type: disc; padding-left: 20px;">
+                <li><strong>Intervalos Aleatórios:</strong> Adiciona uma variação de tempo (±30%) para simular comportamento humano e evitar detecção por bots.</li>
+                <li><strong>Limpar Cache:</strong> Força o navegador a baixar imagens e scripts novamente a cada refresh (útil para desenvolvedores).</li>
+                <li><strong>Mostrar Notificação:</strong> Exibe um aviso do Windows/Mac toda vez que a página for atualizada.</li>
+                <li><strong>Atualizar todas as guias:</strong> Quando o timer dispara, todas as abas da mesma janela serão recarregadas (use com cuidado!).</li>
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>⚠️ Limitações Conhecidas</h2>
+            <p>Devido às regras de segurança do Google Chrome, a extensão <strong>não funcionará</strong> em:</p>
+            <ul>
+                <li>Páginas de configurações do próprio navegador (<code>chrome://...</code>).</li>
+                <li>Página da Chrome Web Store.</li>
+                <li>Páginas vazias (Nova Guia) sem URL definida.</li>
+            </ul>
+        </section>
+    </div>
+
+    <footer>
+        <p>Auto Refresh Master &copy; 2025 - Documentação Local - <a href="mailto:almirante@almirante.com.br">Hermann Santos de Almirante</a></p>
+    </footer>
+
+</body>
+</html>

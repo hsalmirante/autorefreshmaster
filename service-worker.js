@@ -74,7 +74,7 @@ async function notifyReload(tabId, title, message) {
     await chrome.notifications.create(`autoRefresh:${tabId}:${Date.now()}`, {
       type: "basic",
       iconUrl: "assets/icons/icon128.svg",
-      title: title || "Auto Refresh Master",
+      title: title || "Auto Refresh Master D7",
       message: message || "Página atualizada.",
     });
   } catch {
@@ -186,18 +186,64 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     let ok = false;
     if (opt.softReload) {
       try {
-        await chrome.scripting.executeScript({
+        const result = await chrome.scripting.executeScript({
           target: { tabId },
-          func: () => {
+          func: async () => {
             try {
-              fetch(window.location.href);
-            } catch {
-              // ignore
+              // Fetch com credenciais para manter cookies de sessão
+              const response = await fetch(window.location.href, {
+                method: 'GET',
+                credentials: 'include', // CRÍTICO: inclui cookies
+                cache: 'no-cache',
+                headers: {
+                  'X-Requested-With': 'XMLHttpRequest',
+                  'Cache-Control': 'no-cache'
+                }
+              });
+
+              // Validar resposta
+              if (!response.ok) {
+                return { success: false, status: response.status };
+              }
+
+              // Simular atividade do usuário para resetar timers de inatividade
+              const events = [
+                new MouseEvent('mousemove', { bubbles: true, cancelable: true }),
+                new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }),
+                new Event('focus', { bubbles: true })
+              ];
+
+              for (const event of events) {
+                document.dispatchEvent(event);
+              }
+
+              // Scroll mínimo para triggar listeners de scroll
+              const currentScroll = window.scrollY;
+              window.scrollTo(0, currentScroll + 1);
+              window.scrollTo(0, currentScroll);
+
+              return { success: true, status: response.status };
+            } catch (error) {
+              return { success: false, error: error.message };
             }
           },
         });
-        ok = true;
-      } catch {
+
+        // Verificar resultado do script
+        if (result && result[0] && result[0].result) {
+          const { success, status, error } = result[0].result;
+          if (success) {
+            ok = true;
+            console.log(`[Auto Refresh] Keep-alive OK - Tab ${tabId} - Status ${status}`);
+          } else {
+            console.warn(`[Auto Refresh] Keep-alive failed - Tab ${tabId} - ${error || status}`);
+            ok = await reloadTabSafe(tabId, bypassCache);
+          }
+        } else {
+          ok = await reloadTabSafe(tabId, bypassCache);
+        }
+      } catch (error) {
+        console.error(`[Auto Refresh] Script injection failed - Tab ${tabId}:`, error);
         ok = await reloadTabSafe(tabId, bypassCache);
       }
     } else {
@@ -211,7 +257,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 
   if (opt.notify) {
-    await notifyReload(tabId, "Auto Refresh Master", "Página atualizada.");
+    await notifyReload(tabId, "Auto Refresh Master D7", "Página atualizada.");
   }
 
   const nextRunAt = await scheduleWithOptions(tabId, cfg.intervalSec);
@@ -311,7 +357,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       }
 
       if (opt.notify) {
-        await notifyReload(tabId, "Auto Refresh Master", "Página atualizada.");
+        await notifyReload(tabId, "Auto Refresh Master D7", "Página atualizada.");
       }
 
       if (!cfg2.enabled) return cfg2;

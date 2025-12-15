@@ -1,10 +1,14 @@
 # autorefreshmaster
 
-## Auto Refresh Master
+## Auto Refresh Master D7
 
 Extensão **Chrome (Manifest V3)** para realizar **auto-refresh** na **aba ativa** com intervalo configurável.
 
 ## Changelog
+
+### 1.03
+
+- Renomeado para **Auto Refresh Master D7**
 
 ### 1.0.2
 
@@ -77,7 +81,7 @@ Dentro de `autorefreshmaster/`:
 2. Ative **Developer mode**
 3. Clique em **Load unpacked**
 4. Selecione a pasta:
-   - `c:\Temps\Minhas Extensoes Chrome\Auto Refresh Master\autorefreshmaster`
+   - `c:\Temps\Minhas Extensoes Chrome\Auto Refresh Master D7\autorefreshmaster`
 
 Para aplicar mudanças no código:
 

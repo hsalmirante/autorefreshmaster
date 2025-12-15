@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Auto Refresh Master",
-  "version": "1.0.2",
+  "name": "Auto Refresh Master D7",
+  "version": "1.03",
   "description": "Auto refresh para a aba atual com intervalo configurável.",
   "icons": {
     "16": "assets/icons/icon16.png",
@@ -9,7 +9,7 @@
     "128": "assets/icons/icon128.png"
   },
   "action": {
-    "default_title": "Auto Refresh Master",
+    "default_title": "Auto Refresh Master D7",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "assets/icons/icon16.png",
